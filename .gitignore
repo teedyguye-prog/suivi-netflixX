@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.vercel
+.env
+.env.local
+.env.*.local
+*.log
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+# ZIP de téléchargement réservé à l'aperçu, non publié sur GitHub/Vercel
+public/netflix-business-manager-github.zip
