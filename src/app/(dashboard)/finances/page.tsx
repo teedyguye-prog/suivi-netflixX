@@ -25,6 +25,7 @@ import {
 } from "@/lib/format";
 import { authFetch } from "@/lib/client-auth";
 import { FcfaInput } from "@/components/FcfaInput";
+import { WhatsAppReceiptButton } from "@/components/StatusBadge";
 
 type FinanceTab = "profits" | "recettes" | "depenses";
 
@@ -489,13 +490,31 @@ export default function FinancesPage() {
                           +{formatFCFA(p.amountFcfa)}
                         </td>
                         <td className="px-4 py-3.5 text-right">
-                          <button
-                            onClick={() => handleDeletePayment(p.id, p.clientName)}
-                            title="Annuler le paiement"
-                            className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-500/15 hover:text-red-400"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <WhatsAppReceiptButton
+                              clientName={p.clientName}
+                              clientWhatsapp={p.clientWhatsapp}
+                              amountPaidFcfa={p.amountFcfa}
+                              paymentMethod={p.paymentMethod}
+                              paymentDate={p.paymentDate}
+                              planLabel={p.planLabel}
+                              durationMonths={p.durationMonths}
+                              endDate={p.endDate}
+                              remainingFcfa={p.remainingToPayFcfa}
+                              businessName={snapshot.settings.businessName}
+                              label="Reçu"
+                              compact
+                            />
+                            <button
+                              onClick={() =>
+                                handleDeletePayment(p.id, p.clientName)
+                              }
+                              title="Annuler le paiement"
+                              className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-red-500/15 hover:text-red-400"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))

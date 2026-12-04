@@ -37,10 +37,25 @@ async function ensureSchemaTables(): Promise<void> {
       "price_3_months" integer DEFAULT 8000 NOT NULL,
       "price_4_months" integer DEFAULT 10500 NOT NULL,
       "price_5_months" integer DEFAULT 13000 NOT NULL,
+      "price_6_months" integer DEFAULT 15000 NOT NULL,
+      "price_12_months" integer DEFAULT 28000 NOT NULL,
       "whatsapp_template_expiring" text DEFAULT 'Bonjour {nom}, votre abonnement Netflix arrive à expiration dans {jours} jour(s) (le {date_fin}). Souhaitez-vous renouveler dès maintenant par Wave ou Orange Money ?' NOT NULL,
       "whatsapp_template_expired" text DEFAULT 'Bonjour {nom}, votre abonnement Netflix a expiré le {date_fin}. Renouvelez dès maintenant pour réactiver votre accès immédiatement !' NOT NULL,
       "whatsapp_template_unpaid" text DEFAULT 'Bonjour {nom}, le règlement de {reste} FCFA pour votre abonnement Netflix (du {date_debut} au {date_fin}) est en attente. Merci de nous faire parvenir le paiement par Wave ou Orange Money.' NOT NULL,
       "seeded" boolean DEFAULT false NOT NULL,
+      "updated_at" timestamp DEFAULT now() NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS "netflix_accounts" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "account_name" text NOT NULL,
+      "email" text NOT NULL,
+      "password" text DEFAULT '' NOT NULL,
+      "max_profiles" integer DEFAULT 5 NOT NULL,
+      "renewal_date" date NOT NULL,
+      "monthly_cost_fcfa" integer DEFAULT 0 NOT NULL,
+      "notes" text DEFAULT '' NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
       "updated_at" timestamp DEFAULT now() NOT NULL
     );
 
@@ -56,6 +71,9 @@ async function ensureSchemaTables(): Promise<void> {
     CREATE TABLE IF NOT EXISTS "subscriptions" (
       "id" serial PRIMARY KEY NOT NULL,
       "client_id" integer NOT NULL REFERENCES "clients"("id") ON DELETE CASCADE,
+      "netflix_account_id" integer REFERENCES "netflix_accounts"("id") ON DELETE SET NULL,
+      "profile_slot" integer,
+      "profile_pin" text DEFAULT '' NOT NULL,
       "duration_months" integer NOT NULL,
       "start_date" date NOT NULL,
       "end_date" date NOT NULL,
@@ -103,6 +121,12 @@ async function ensureSchemaTables(): Promise<void> {
       "metadata" jsonb DEFAULT '{}'::jsonb,
       "created_at" timestamp DEFAULT now() NOT NULL
     );
+
+    ALTER TABLE "app_settings" ADD COLUMN IF NOT EXISTS "price_6_months" integer DEFAULT 15000 NOT NULL;
+    ALTER TABLE "app_settings" ADD COLUMN IF NOT EXISTS "price_12_months" integer DEFAULT 28000 NOT NULL;
+    ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "netflix_account_id" integer REFERENCES "netflix_accounts"("id") ON DELETE SET NULL;
+    ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "profile_slot" integer;
+    ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "profile_pin" text DEFAULT '' NOT NULL;
   `);
 }
 

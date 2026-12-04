@@ -9,14 +9,20 @@ import {
   activityLogs,
 } from "@/db";
 import { eq } from "drizzle-orm";
+import { ensureDatabaseReady } from "@/db/seed";
 import { requireApiAuth } from "@/lib/auth";
 import { addMonthsSafe, getTodayDakar } from "@/lib/dates";
 import { formatFCFA } from "@/lib/format";
+
+function isValidIsoDate(val: unknown): val is string {
+  return typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val.trim());
+}
 
 export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  await ensureDatabaseReady();
   const { errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;
 
@@ -48,18 +54,18 @@ export async function POST(
         .where(eq(clients.id, prevSub.clientId))
         .limit(1);
 
-      const durationMonths = Number(
-        body.durationMonths ?? prevSub.durationMonths ?? 1
+      const durationMonths = Math.round(
+        Number(body.durationMonths ?? prevSub.durationMonths ?? 1)
       );
-      if (![1, 2, 3, 4, 5].includes(durationMonths)) {
+      if (!Number.isInteger(durationMonths) || durationMonths < 1 || durationMonths > 24) {
         throw new Error("INVALID_DURATION");
       }
 
-      // Smart default: if active, extend from prevSub.endDate; if expired, start today
-      const defaultStart =
-        prevSub.endDate >= today ? prevSub.endDate : today;
+      const defaultStart = prevSub.endDate >= today ? prevSub.endDate : today;
       const startDate = String(body.startDate ?? defaultStart).slice(0, 10);
-      const endDate = addMonthsSafe(startDate, durationMonths);
+      const endDate = isValidIsoDate(body.endDate)
+        ? body.endDate.trim()
+        : addMonthsSafe(startDate, durationMonths);
 
       const priceFcfa = Math.max(
         0,
@@ -79,6 +85,23 @@ export async function POST(
         body.planLabel ?? prevSub.planLabel ?? "Netflix Premium 4K"
       ).trim();
 
+      const netflixAccountId =
+        body.netflixAccountId === undefined
+          ? prevSub.netflixAccountId
+          : body.netflixAccountId && Number(body.netflixAccountId) > 0
+            ? Number(body.netflixAccountId)
+            : null;
+      const profileSlot =
+        body.profileSlot === undefined
+          ? prevSub.profileSlot
+          : body.profileSlot && Number(body.profileSlot) > 0
+            ? Number(body.profileSlot)
+            : null;
+      const profilePin =
+        body.profilePin !== undefined
+          ? String(body.profilePin).trim()
+          : prevSub.profilePin;
+
       const paymentStatus =
         amountPaidNow >= priceFcfa && priceFcfa > 0
           ? "paid"
@@ -88,17 +111,18 @@ export async function POST(
               ? "paid"
               : "unpaid";
 
-      // Mark previous subscriptions for this client as not current
       await tx
         .update(subscriptions)
         .set({ isCurrent: false, updatedAt: new Date() })
         .where(eq(subscriptions.clientId, prevSub.clientId));
 
-      // Create new renewal subscription (never creates duplicate expenses!)
       const [newSub] = await tx
         .insert(subscriptions)
         .values({
           clientId: prevSub.clientId,
+          netflixAccountId,
+          profileSlot,
+          profilePin,
           durationMonths,
           startDate,
           endDate,
@@ -159,11 +183,11 @@ export async function POST(
   } catch (err) {
     if (err instanceof Error && err.message === "INVALID_DURATION") {
       return Response.json(
-        { error: "Durée invalide (1 à 5 mois)." },
+        { error: "La durée doit être comprise entre 1 et 24 mois." },
         { status: 400 }
       );
     }
-    console.error("Renew error:", err);
+    console.error("Renew subscription error:", err);
     return Response.json(
       { error: "Erreur lors du renouvellement." },
       { status: 500 }

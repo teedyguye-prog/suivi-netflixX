@@ -14,6 +14,10 @@ import { formatFCFA } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+function isValidIsoDate(val: unknown): val is string {
+  return typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val.trim());
+}
+
 export async function GET() {
   try {
     await ensureDatabaseReady();
@@ -38,7 +42,7 @@ export async function POST(req: NextRequest) {
     const name = String(body.name ?? "").trim();
     const whatsapp = String(body.whatsapp ?? "").trim();
     const notes = String(body.notes ?? "").trim();
-    const durationMonths = Number(body.durationMonths ?? 1);
+    const durationMonths = Math.round(Number(body.durationMonths ?? 1));
     const startDate = String(body.startDate ?? getTodayDakar()).slice(0, 10);
     const priceFcfa = Math.max(0, Math.round(Number(body.priceFcfa ?? 0)));
     const amountPaidNow = Math.max(
@@ -51,9 +55,17 @@ export async function POST(req: NextRequest) {
     );
     const paymentMethod = String(body.paymentMethod ?? "Wave").trim();
     const paymentDate = String(body.paymentDate ?? startDate).slice(0, 10);
-    const planLabel = String(
-      body.planLabel ?? "Netflix Premium 4K"
-    ).trim();
+    const planLabel = String(body.planLabel ?? "Netflix Premium 4K").trim();
+
+    const netflixAccountId =
+      body.netflixAccountId && Number(body.netflixAccountId) > 0
+        ? Number(body.netflixAccountId)
+        : null;
+    const profileSlot =
+      body.profileSlot && Number(body.profileSlot) > 0
+        ? Number(body.profileSlot)
+        : null;
+    const profilePin = String(body.profilePin ?? "").trim();
 
     if (!name || !whatsapp) {
       return Response.json(
@@ -62,15 +74,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (![1, 2, 3, 4, 5].includes(durationMonths)) {
+    if (!Number.isInteger(durationMonths) || durationMonths < 1 || durationMonths > 24) {
       return Response.json(
-        { error: "La durée doit être comprise entre 1 et 5 mois." },
+        { error: "La durée doit être comprise entre 1 et 24 mois." },
         { status: 400 }
       );
     }
 
-    const endDate = addMonthsSafe(startDate, durationMonths);
-    const paidAmountFcfa = Math.min(amountPaidNow, priceFcfa > 0 ? Math.max(priceFcfa, amountPaidNow) : amountPaidNow);
+    const endDate = isValidIsoDate(body.endDate)
+      ? body.endDate.trim()
+      : addMonthsSafe(startDate, durationMonths);
+
+    const paidAmountFcfa = Math.min(
+      amountPaidNow,
+      priceFcfa > 0 ? Math.max(priceFcfa, amountPaidNow) : amountPaidNow
+    );
     const paymentStatus =
       paidAmountFcfa >= priceFcfa && priceFcfa > 0
         ? "paid"
@@ -94,6 +112,9 @@ export async function POST(req: NextRequest) {
         .insert(subscriptions)
         .values({
           clientId: client.id,
+          netflixAccountId,
+          profileSlot,
+          profilePin,
           durationMonths,
           startDate,
           endDate,

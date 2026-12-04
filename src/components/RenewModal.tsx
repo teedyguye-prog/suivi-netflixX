@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, RefreshCw, Calendar, Sparkles } from "lucide-react";
+import { X, RefreshCw, Calendar } from "lucide-react";
 import { useBusiness } from "./BusinessContext";
 import { addMonthsSafe, formatDateFr, getTodayDakar } from "@/lib/dates";
-import { DURATION_OPTIONS, PAYMENT_METHODS, formatFCFA } from "@/lib/format";
+import {
+  DURATION_OPTIONS,
+  PAYMENT_METHODS,
+  formatFCFA,
+  getPriceForDuration,
+} from "@/lib/format";
 import type { EnrichedSubscription } from "@/lib/analytics";
 import type { AppSettings } from "@/db/schema";
 import { authFetch } from "@/lib/client-auth";
@@ -25,37 +30,33 @@ function RenewForm({
   onSaved: () => Promise<void>;
   showToast: (msg: string, type?: "success" | "error" | "info") => void;
 }) {
-  const getPriceForDuration = (m: number) => {
-    if (!settings) return m * 3000;
-    const map: Record<number, number> = {
-      1: settings.price1Month,
-      2: settings.price2Months,
-      3: settings.price3Months,
-      4: settings.price4Months,
-      5: settings.price5Months,
-    };
-    return map[m] ?? m * 3000;
-  };
-
   const initialDur = sub.durationMonths || 1;
-  const initialPrice = getPriceForDuration(initialDur);
+  const initialPrice = getPriceForDuration(settings, initialDur);
   const initialStart = sub.endDate >= today ? sub.endDate : today;
+  const initialEnd = addMonthsSafe(initialStart, initialDur);
 
   const [durationMonths, setDurationMonths] = useState(initialDur);
   const [startDate, setStartDate] = useState(initialStart);
+  const [endDate, setEndDate] = useState(initialEnd);
   const [priceFcfa, setPriceFcfa] = useState(initialPrice);
   const [recordPaymentNow, setRecordPaymentNow] = useState(true);
   const [amountPaidNow, setAmountPaidNow] = useState(initialPrice);
   const [paymentMethod, setPaymentMethod] = useState("Wave");
   const [submitting, setSubmitting] = useState(false);
 
-  const endDatePreview = addMonthsSafe(startDate, durationMonths);
-
   const handleSelectDuration = (m: number) => {
     setDurationMonths(m);
-    const p = getPriceForDuration(m);
+    setEndDate(addMonthsSafe(startDate, m));
+    const p = getPriceForDuration(settings, m);
     setPriceFcfa(p);
     setAmountPaidNow(p);
+  };
+
+  const handleStartDateChange = (nextStart: string) => {
+    setStartDate(nextStart);
+    if (nextStart) {
+      setEndDate(addMonthsSafe(nextStart, durationMonths));
+    }
   };
 
   const handleConfirm = async (e: React.FormEvent) => {
@@ -68,6 +69,7 @@ function RenewForm({
         body: JSON.stringify({
           durationMonths,
           startDate,
+          endDate,
           priceFcfa,
           amountPaidNow: recordPaymentNow ? amountPaidNow : 0,
           paymentMethod,
@@ -78,7 +80,7 @@ function RenewForm({
       if (!res.ok) throw new Error(data.error || "Erreur renouvellement");
       showToast(
         `Abonnement de ${sub.clientName} renouvelé (${durationMonths} mois) jusqu'au ${formatDateFr(
-          endDatePreview
+          endDate
         )}.`
       );
       await onSaved();
@@ -126,38 +128,56 @@ function RenewForm({
             <label className="mb-2 block text-xs font-semibold text-zinc-300">
               Durée du renouvellement
             </label>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
               {DURATION_OPTIONS.map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => handleSelectDuration(m)}
-                  className={`rounded-xl border px-2 py-2.5 text-center transition ${
+                  className={`rounded-xl border px-2 py-2 text-center transition ${
                     durationMonths === m
                       ? "border-[#E50914] bg-[#E50914]/20 text-white"
                       : "border-white/10 bg-[#0a0c10] text-zinc-400 hover:text-white"
                   }`}
                 >
-                  <div className="text-sm font-bold">{m} mois</div>
+                  <div className="text-xs font-bold">
+                    {m === 12 ? "1 an" : `${m}m`}
+                  </div>
                   <div className="mt-0.5 font-mono text-[10px] text-zinc-400">
-                    {formatFCFA(getPriceForDuration(m)).replace(" FCFA", "")}
+                    {formatFCFA(getPriceForDuration(settings, m)).replace(
+                      " FCFA",
+                      ""
+                    )}
                   </div>
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+              <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-zinc-300">
                 <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                Date de reprise
+                Début
               </label>
               <input
                 type="date"
                 value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
+                onChange={(e) => handleStartDateChange(e.target.value)}
                 className="w-full rounded-xl border border-white/10 bg-[#0a0c10] px-3 py-2 text-sm text-white outline-none focus:border-[#E50914]"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 flex items-center gap-1 text-xs font-semibold text-emerald-300">
+                <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+                Expiration
+              </label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full rounded-xl border border-emerald-500/30 bg-[#0a0c10] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400"
               />
             </div>
 
@@ -174,16 +194,6 @@ function RenewForm({
                 className="w-full rounded-xl border border-white/10 bg-[#0a0c10] px-3 py-2 font-mono text-sm text-white outline-none focus:border-[#E50914]"
               />
             </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/8 px-4 py-2.5">
-            <span className="flex items-center gap-1.5 text-xs text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Nouvelle date d&apos;expiration :
-            </span>
-            <span className="font-mono text-sm font-bold text-white">
-              {formatDateFr(endDatePreview)}
-            </span>
           </div>
 
           <div className="space-y-3 rounded-xl border border-white/10 bg-[#0a0c10]/80 p-3.5">

@@ -10,13 +10,16 @@ import {
   Eye,
   Wallet,
   Filter,
+  Upload,
 } from "lucide-react";
 import { useBusiness } from "@/components/BusinessContext";
 import {
   StatusBadge,
   PaymentStatusBadge,
   WhatsAppActionButton,
+  WhatsAppAccessButton,
 } from "@/components/StatusBadge";
+import { BulkImportClientsModal } from "@/components/BulkImportClientsModal";
 import { formatDateFr } from "@/lib/dates";
 import {
   DURATION_OPTIONS,
@@ -41,6 +44,7 @@ export default function ClientsPage() {
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [durationFilter, setDurationFilter] = useState<string>("all");
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const filteredClients = useMemo(() => {
     if (!snapshot) return [];
@@ -125,13 +129,23 @@ export default function ClientsPage() {
           </p>
         </div>
 
-        <button
-          onClick={openNewClientModal}
-          className="crimson-glow inline-flex items-center justify-center gap-2 rounded-xl bg-[#E50914] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#c80711]"
-        >
-          <Plus className="h-4 w-4" />
-          Ajouter un client
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setImportModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-white/10"
+          >
+            <Upload className="h-4 w-4 text-emerald-400" />
+            Importer une liste
+          </button>
+
+          <button
+            onClick={() => openNewClientModal()}
+            className="crimson-glow inline-flex items-center justify-center gap-2 rounded-xl bg-[#E50914] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#c80711]"
+          >
+            <Plus className="h-4 w-4" />
+            Ajouter un client
+          </button>
+        </div>
       </div>
 
       {/* Filters & Search Bar */}
@@ -304,6 +318,11 @@ export default function ClientsPage() {
                         <div className="flex items-center justify-end gap-1.5">
                           {sub && (
                             <>
+                              <WhatsAppAccessButton
+                                subscription={sub}
+                                businessName={snapshot.settings.businessName}
+                                label="Accès"
+                              />
                               <WhatsAppActionButton
                                 subscription={sub}
                                 settings={snapshot.settings}
@@ -451,6 +470,11 @@ export default function ClientsPage() {
           })
         )}
       </div>
+
+      <BulkImportClientsModal
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+      />
     </div>
   );
 }

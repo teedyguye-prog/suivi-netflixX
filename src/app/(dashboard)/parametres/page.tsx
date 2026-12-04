@@ -35,6 +35,12 @@ function SettingsForm({
   const [price3Months, setPrice3Months] = useState(settings.price3Months);
   const [price4Months, setPrice4Months] = useState(settings.price4Months);
   const [price5Months, setPrice5Months] = useState(settings.price5Months);
+  const [price6Months, setPrice6Months] = useState(
+    settings.price6Months ?? 15000
+  );
+  const [price12Months, setPrice12Months] = useState(
+    settings.price12Months ?? 28000
+  );
   const [tplExpiring, setTplExpiring] = useState(
     settings.whatsappTemplateExpiring
   );
@@ -59,6 +65,8 @@ function SettingsForm({
           price3Months,
           price4Months,
           price5Months,
+          price6Months,
+          price12Months,
           whatsappTemplateExpiring: tplExpiring,
           whatsappTemplateExpired: tplExpired,
           whatsappTemplateUnpaid: tplUnpaid,
@@ -115,13 +123,15 @@ function SettingsForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {[
           { label: "1 mois", val: price1Month, set: setPrice1Month },
           { label: "2 mois", val: price2Months, set: setPrice2Months },
           { label: "3 mois", val: price3Months, set: setPrice3Months },
           { label: "4 mois", val: price4Months, set: setPrice4Months },
           { label: "5 mois", val: price5Months, set: setPrice5Months },
+          { label: "6 mois", val: price6Months, set: setPrice6Months },
+          { label: "12 mois (1 an)", val: price12Months, set: setPrice12Months },
         ].map((item) => (
           <div key={item.label}>
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import {
   Bell,
   Clock,
@@ -10,6 +11,8 @@ import {
   RefreshCw,
   Copy,
   Check,
+  Tv,
+  ArrowRight,
 } from "lucide-react";
 import { useBusiness } from "@/components/BusinessContext";
 import { StatusBadge, WhatsAppActionButton } from "@/components/StatusBadge";
@@ -207,6 +210,54 @@ export default function AlertsPage() {
       </div>
 
       <div className="space-y-5">
+        {alerts.masterAccounts.length > 0 && (
+          <section className="glass-panel rounded-2xl border border-[#E50914]/45 p-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Tv className="h-5 w-5 text-[#E50914]" />
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Comptes maîtres Netflix à recharger / renouveler
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Rechargez la carte avant coupure pour éviter de bloquer les profils clients associés.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/comptes"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E50914] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#c80711]"
+              >
+                <span>Gérer les comptes</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+              {alerts.masterAccounts.map((acc) => (
+                <div
+                  key={acc.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0b0d13] p-4"
+                >
+                  <div>
+                    <div className="font-bold text-white">{acc.accountName}</div>
+                    <div className="mt-0.5 font-mono text-xs text-zinc-400">
+                      {acc.email} • {acc.occupiedCount}/{acc.maxProfiles} profils occupés
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-400">
+                      Échéance Netflix :{" "}
+                      <strong className="font-mono text-zinc-200">
+                        {formatDateFr(acc.renewalDate)}
+                      </strong>
+                    </div>
+                  </div>
+                  <StatusBadge statusInfo={acc.statusInfo} showDetail />
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {renderSection(
           "Expiration critique (dans les 24 heures)",
           "Abonnements arrivant à terme aujourd'hui ou demain.",

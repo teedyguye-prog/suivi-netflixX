@@ -54,6 +54,17 @@ export async function PATCH(req: NextRequest) {
         ...(body.price5Months !== undefined
           ? { price5Months: Math.max(0, Math.round(Number(body.price5Months))) }
           : {}),
+        ...(body.price6Months !== undefined
+          ? { price6Months: Math.max(0, Math.round(Number(body.price6Months))) }
+          : {}),
+        ...(body.price12Months !== undefined
+          ? {
+              price12Months: Math.max(
+                0,
+                Math.round(Number(body.price12Months))
+              ),
+            }
+          : {}),
         ...(body.whatsappTemplateExpiring !== undefined
           ? {
               whatsappTemplateExpiring: String(

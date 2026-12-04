@@ -11,12 +11,16 @@ import {
   History,
   FileText,
   Smartphone,
+  Tv,
+  KeyRound,
 } from "lucide-react";
 import { useBusiness } from "./BusinessContext";
 import {
   StatusBadge,
   PaymentStatusBadge,
   WhatsAppActionButton,
+  WhatsAppAccessButton,
+  WhatsAppReceiptButton,
 } from "./StatusBadge";
 import { formatDateFr } from "@/lib/dates";
 import { formatFCFA, formatPhoneDisplay } from "@/lib/format";
@@ -42,6 +46,7 @@ export function ClientDetailDrawer() {
   const clientPayments = snapshot.payments.filter(
     (p) => p.clientId === drawerClient.id
   );
+  const latestPayment = clientPayments[0];
 
   const handleDelete = async () => {
     if (
@@ -118,13 +123,33 @@ export function ClientDetailDrawer() {
                   className="crimson-glow flex items-center gap-1.5 rounded-xl bg-[#E50914] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#c80711]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Renouveler 1-clic
+                  Renouveler
                 </button>
                 <WhatsAppActionButton
                   subscription={sub}
                   settings={snapshot.settings}
-                  label="Message WhatsApp"
+                  label="Rappel WhatsApp"
                 />
+                <WhatsAppAccessButton
+                  subscription={sub}
+                  businessName={snapshot.settings.businessName}
+                  label="Envoyer accès"
+                />
+                {latestPayment && (
+                  <WhatsAppReceiptButton
+                    clientName={drawerClient.name}
+                    clientWhatsapp={drawerClient.whatsapp}
+                    amountPaidFcfa={latestPayment.amountFcfa}
+                    paymentMethod={latestPayment.paymentMethod}
+                    paymentDate={latestPayment.paymentDate}
+                    planLabel={sub.planLabel}
+                    durationMonths={sub.durationMonths}
+                    endDate={sub.endDate}
+                    remainingFcfa={sub.remainingToPayFcfa}
+                    businessName={snapshot.settings.businessName}
+                    label="Reçu WhatsApp"
+                  />
+                )}
                 {sub.remainingToPayFcfa > 0 && (
                   <button
                     onClick={() => openPaymentModal({ subscription: sub })}
@@ -167,6 +192,33 @@ export function ClientDetailDrawer() {
                 </div>
                 <StatusBadge statusInfo={sub.statusInfo} showDetail />
               </div>
+
+              {(sub.netflixAccountName || sub.profileSlot || sub.profilePin) && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/8 bg-[#0b0d13] px-3.5 py-2.5 text-xs">
+                  {sub.netflixAccountName && (
+                    <span className="inline-flex items-center gap-1.5 text-zinc-200">
+                      <Tv className="h-3.5 w-3.5 text-[#E50914]" />
+                      <strong>{sub.netflixAccountName}</strong>
+                      {sub.netflixEmail ? (
+                        <span className="font-mono text-zinc-400">
+                          ({sub.netflixEmail})
+                        </span>
+                      ) : null}
+                    </span>
+                  )}
+                  {sub.profileSlot && (
+                    <span className="rounded-md bg-white/10 px-2 py-0.5 font-semibold text-white">
+                      Profil {sub.profileSlot}
+                    </span>
+                  )}
+                  {sub.profilePin && (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-sky-300">
+                      <KeyRound className="h-3 w-3" />
+                      PIN: {sub.profilePin}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div>
                 <div className="mb-1.5 flex justify-between text-xs text-zinc-400">
@@ -228,7 +280,7 @@ export function ClientDetailDrawer() {
           <div>
             <h4 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
               <History className="h-3.5 w-3.5" />
-              Historique des abonnements & renouvellements (
+              Historique des abonnements &amp; renouvellements (
               {drawerClient.subscriptionHistory.length})
             </h4>
             <div className="space-y-2">
@@ -294,7 +346,7 @@ export function ClientDetailDrawer() {
                 clientPayments.map((p) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between rounded-xl border border-white/8 bg-[#12151e]/70 px-4 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-[#12151e]/70 px-4 py-2.5 text-xs"
                   >
                     <div>
                       <div className="font-medium text-white">
@@ -310,8 +362,24 @@ export function ClientDetailDrawer() {
                         {p.notes ? ` • ${p.notes}` : ""}
                       </div>
                     </div>
-                    <div className="font-mono font-bold text-emerald-400">
-                      +{formatFCFA(p.amountFcfa)}
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-emerald-400">
+                        +{formatFCFA(p.amountFcfa)}
+                      </span>
+                      <WhatsAppReceiptButton
+                        clientName={drawerClient.name}
+                        clientWhatsapp={drawerClient.whatsapp}
+                        amountPaidFcfa={p.amountFcfa}
+                        paymentMethod={p.paymentMethod}
+                        paymentDate={p.paymentDate}
+                        planLabel={p.planLabel}
+                        durationMonths={p.durationMonths}
+                        endDate={p.endDate}
+                        remainingFcfa={p.remainingToPayFcfa}
+                        businessName={snapshot.settings.businessName}
+                        label="Reçu"
+                        compact
+                      />
                     </div>
                   </div>
                 ))

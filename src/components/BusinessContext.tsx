@@ -16,6 +16,11 @@ export interface ToastItem {
   message: string;
 }
 
+export interface NewClientPrefill {
+  netflixAccountId?: number;
+  profileSlot?: number;
+}
+
 interface BusinessContextValue {
   snapshot: DashboardPayload | null;
   loading: boolean;
@@ -25,8 +30,12 @@ interface BusinessContextValue {
   refresh: () => Promise<void>;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
   // Modals & Drawers
-  clientModalState: { open: boolean; editingClient: EnrichedClient | null };
-  openNewClientModal: () => void;
+  clientModalState: {
+    open: boolean;
+    editingClient: EnrichedClient | null;
+    prefill?: NewClientPrefill | null;
+  };
+  openNewClientModal: (prefill?: NewClientPrefill) => void;
   openEditClientModal: (client: EnrichedClient) => void;
   closeClientModal: () => void;
   renewModalSub: EnrichedSubscription | null;
@@ -58,7 +67,8 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
   const [clientModalState, setClientModalState] = useState<{
     open: boolean;
     editingClient: EnrichedClient | null;
-  }>({ open: false, editingClient: null });
+    prefill?: NewClientPrefill | null;
+  }>({ open: false, editingClient: null, prefill: null });
   const [renewModalSub, setRenewModalSub] =
     useState<EnrichedSubscription | null>(null);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
@@ -140,12 +150,24 @@ export function BusinessProvider({ children }: { children: React.ReactNode }) {
         refresh,
         showToast,
         clientModalState,
-        openNewClientModal: () =>
-          setClientModalState({ open: true, editingClient: null }),
+        openNewClientModal: (prefill) =>
+          setClientModalState({
+            open: true,
+            editingClient: null,
+            prefill: prefill ?? null,
+          }),
         openEditClientModal: (client) =>
-          setClientModalState({ open: true, editingClient: client }),
+          setClientModalState({
+            open: true,
+            editingClient: client,
+            prefill: null,
+          }),
         closeClientModal: () =>
-          setClientModalState({ open: false, editingClient: null }),
+          setClientModalState({
+            open: false,
+            editingClient: null,
+            prefill: null,
+          }),
         renewModalSub,
         openRenewModal: (sub) => setRenewModalSub(sub),
         closeRenewModal: () => setRenewModalSub(null),
