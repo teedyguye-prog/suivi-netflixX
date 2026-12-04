@@ -2,16 +2,58 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "./schema";
 
+const PRIORITY_DB_ENV_KEYS = [
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "NEON_DATABASE_URL",
+  "NEON_POSTGRES_URL",
+  "STORAGE_DATABASE_URL",
+  "STORAGE_POSTGRES_URL",
+  "STORAGE_URL",
+  "POSTGRES_PRISMA_URL",
+  "DATABASE_URL_UNPOOLED",
+  "POSTGRES_URL_NON_POOLING",
+  "NETLIFY_DATABASE_URL",
+  "NETLIFY_DATABASE_URL_UNPOOLED",
+];
+
+function extractPostgresUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim().replace(/^["']|["']$/g, "");
+  if (
+    trimmed.startsWith("postgres://") ||
+    trimmed.startsWith("postgresql://")
+  ) {
+    return trimmed;
+  }
+  // Tolère un copier-coller de type `psql 'postgresql://...'` ou `DATABASE_URL="postgresql://..."`
+  const match = trimmed.match(/postgres(?:ql)?:\/\/[^\s"']+/i);
+  return match ? match[0] : undefined;
+}
+
 export function resolveDatabaseUrl(): string | undefined {
-  return (
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.NETLIFY_DATABASE_URL
-  );
+  for (const key of PRIORITY_DB_ENV_KEYS) {
+    const extracted = extractPostgresUrl(process.env[key]);
+    if (extracted) return extracted;
+  }
+
+  // Détection automatique si Vercel Storage / Neon a ajouté un préfixe personnalisé
+  const candidates: string[] = [];
+  for (const [, val] of Object.entries(process.env)) {
+    const extracted = extractPostgresUrl(val);
+    if (extracted) {
+      candidates.push(extracted);
+    }
+  }
+  if (candidates.length > 0) {
+    return candidates.find((u) => u.includes("-pooler")) ?? candidates[0];
+  }
+
+  return undefined;
 }
 
 export function isDatabaseConfigured(): boolean {
-  return Boolean(resolveDatabaseUrl()?.trim());
+  return Boolean(resolveDatabaseUrl());
 }
 
 function isLocalDatabase(urlStr: string): boolean {
