@@ -9,6 +9,7 @@ import {
   History,
   Database,
   ShieldAlert,
+  Trash2,
 } from "lucide-react";
 import { useBusiness } from "@/components/BusinessContext";
 import { exportBusinessToExcel, exportBusinessToPDF } from "@/lib/exports";
@@ -19,9 +20,36 @@ export default function ReportsPage() {
   const { snapshot, refresh, showToast } = useBusiness();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [logFilter, setLogFilter] = useState<string>("all");
 
   if (!snapshot) return null;
+
+  const handleResetAll = async () => {
+    if (
+      !window.confirm(
+        "Voulez-vous vraiment repartir à zéro ? Tous les clients, abonnements, recettes et dépenses actuels seront supprimés définitivement (vos tarifs et paramètres seront conservés)."
+      )
+    ) {
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const res = await authFetch("/api/backup/reset", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur remise à zéro");
+      showToast("Toutes les données ont été remises à zéro !");
+      await refresh();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Erreur lors de la remise à zéro.",
+        "error"
+      );
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const handleDownloadBackup = async () => {
     try {
@@ -168,29 +196,41 @@ export default function ReportsPage() {
             </p>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 gap-2">
+          <div className="mt-5 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={handleDownloadBackup}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/10"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Sauvegarder
+              </button>
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={restoring}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-50"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                {restoring ? "Restauration..." : "Restaurer"}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleRestoreFile}
+                className="hidden"
+              />
+            </div>
+
             <button
-              onClick={handleDownloadBackup}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/10"
+              type="button"
+              onClick={handleResetAll}
+              disabled={resetting}
+              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-500/35 bg-red-500/10 py-2.5 text-xs font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
             >
-              <Download className="h-3.5 w-3.5" />
-              Sauvegarder
+              <Trash2 className="h-3.5 w-3.5" />
+              {resetting ? "Remise à zéro..." : "Repartir à zéro (Vider la démo)"}
             </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={restoring}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 py-2.5 text-xs font-semibold text-amber-300 transition hover:bg-amber-500/20 disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {restoring ? "Restauration..." : "Restaurer"}
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              onChange={handleRestoreFile}
-              className="hidden"
-            />
           </div>
         </div>
       </div>

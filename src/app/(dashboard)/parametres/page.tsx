@@ -11,6 +11,7 @@ import {
   FileSpreadsheet,
   ArrowRight,
   CheckCircle2,
+  Trash2,
 } from "lucide-react";
 import { useBusiness } from "@/components/BusinessContext";
 import type { AppSettings } from "@/db/schema";
@@ -216,8 +217,35 @@ function SettingsForm({
 
 export default function SettingsPage() {
   const { snapshot, refresh, showToast } = useBusiness();
+  const [resetting, setResetting] = useState(false);
 
   if (!snapshot) return null;
+
+  const handleResetAll = async () => {
+    if (
+      !window.confirm(
+        "Voulez-vous vraiment repartir à zéro ? Tous les clients, abonnements, recettes et dépenses actuels seront supprimés définitivement (vos tarifs et paramètres seront conservés)."
+      )
+    ) {
+      return;
+    }
+
+    setResetting(true);
+    try {
+      const res = await authFetch("/api/backup/reset", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Erreur remise à zéro");
+      showToast("Toutes les données ont été remises à zéro !");
+      await refresh();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Erreur lors de la remise à zéro.",
+        "error"
+      );
+    } finally {
+      setResetting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -286,14 +314,30 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <Link
-            href="/rapports"
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/8 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
-            <span>Exports Excel / PDF &amp; Sauvegarde</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={handleResetAll}
+              disabled={resetting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/35 bg-red-500/10 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>
+                {resetting
+                  ? "Remise à zéro..."
+                  : "Repartir à zéro (Vider les données)"}
+              </span>
+            </button>
+
+            <Link
+              href="/rapports"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/8 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+              <span>Exports Excel / PDF &amp; Sauvegarde</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </div>
     </div>
