@@ -8,6 +8,7 @@ import { DURATION_OPTIONS, PAYMENT_METHODS, formatFCFA } from "@/lib/format";
 import type { EnrichedClient } from "@/lib/analytics";
 import type { AppSettings } from "@/db/schema";
 import { authFetch } from "@/lib/client-auth";
+import { FcfaInput } from "./FcfaInput";
 
 function QuickClientForm({
   editingClient,
@@ -237,14 +238,9 @@ function QuickClientForm({
                 <Wallet className="h-3.5 w-3.5 text-zinc-400" />
                 Montant de la formule (FCFA)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={100}
-                required
+              <FcfaInput
                 value={priceFcfa}
-                onChange={(e) => {
-                  const val = Math.max(0, Number(e.target.value));
+                onChange={(val) => {
                   setPriceFcfa(val);
                   if (paymentMode === "full") setAmountPaidNow(val);
                 }}
@@ -314,15 +310,10 @@ function QuickClientForm({
                     <label className="mb-1 block text-[11px] text-zinc-400">
                       Montant encaissé (FCFA)
                     </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={priceFcfa}
+                    <FcfaInput
                       value={amountPaidNow}
                       disabled={paymentMode === "full"}
-                      onChange={(e) =>
-                        setAmountPaidNow(Math.max(0, Number(e.target.value)))
-                      }
+                      onChange={(val) => setAmountPaidNow(val)}
                       className="w-full rounded-lg border border-white/10 bg-[#12151e] px-3 py-2 font-mono text-sm text-white outline-none disabled:opacity-70"
                     />
                   </div>

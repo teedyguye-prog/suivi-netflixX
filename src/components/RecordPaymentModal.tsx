@@ -11,6 +11,7 @@ import type {
   EnrichedSubscription,
 } from "@/lib/analytics";
 import { authFetch } from "@/lib/client-auth";
+import { FcfaInput } from "./FcfaInput";
 
 function RecordPaymentForm({
   snapshot,
@@ -154,15 +155,9 @@ function RecordPaymentForm({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                 Montant reçu (FCFA)
               </label>
-              <input
-                type="number"
-                min={100}
-                step={100}
-                required
+              <FcfaInput
                 value={amountFcfa}
-                onChange={(e) =>
-                  setAmountFcfa(Math.max(0, Number(e.target.value)))
-                }
+                onChange={(val) => setAmountFcfa(val)}
                 className="w-full rounded-xl border border-white/10 bg-[#0a0c10] px-3 py-2.5 font-mono text-sm text-white outline-none focus:border-emerald-500"
               />
             </div>
