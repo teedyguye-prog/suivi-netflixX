@@ -3,13 +3,19 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { db, clients, subscriptions, activityLogs } from "@/db";
 import { eq, and } from "drizzle-orm";
+import { ensureDatabaseReady } from "@/db/seed";
 import { requireApiAuth } from "@/lib/auth";
 import { addMonthsSafe } from "@/lib/dates";
+
+function isValidIsoDate(val: unknown): val is string {
+  return typeof val === "string" && /^\d{4}-\d{2}-\d{2}$/.test(val.trim());
+}
 
 export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  await ensureDatabaseReady();
   const { errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;
 
@@ -17,17 +23,24 @@ export async function PATCH(
     const { id } = await context.params;
     const clientId = Number(id);
     if (!Number.isInteger(clientId) || clientId <= 0) {
-      return Response.json({ error: "Identifiant client invalide." }, { status: 400 });
+      return Response.json(
+        { error: "Identifiant client invalide." },
+        { status: 400 }
+      );
     }
 
     const body = await req.json();
     const name = body.name !== undefined ? String(body.name).trim() : undefined;
     const whatsapp =
       body.whatsapp !== undefined ? String(body.whatsapp).trim() : undefined;
-    const notes = body.notes !== undefined ? String(body.notes).trim() : undefined;
+    const notes =
+      body.notes !== undefined ? String(body.notes).trim() : undefined;
 
     if (name !== undefined && !name) {
-      return Response.json({ error: "Le nom ne peut pas être vide." }, { status: 400 });
+      return Response.json(
+        { error: "Le nom ne peut pas être vide." },
+        { status: 400 }
+      );
     }
     if (whatsapp !== undefined && !whatsapp) {
       return Response.json(
@@ -56,12 +69,15 @@ export async function PATCH(
         .where(eq(clients.id, clientId))
         .returning();
 
-      // Optionally update current subscription dates/duration/price if supplied
       if (
         body.durationMonths !== undefined ||
         body.startDate !== undefined ||
+        body.endDate !== undefined ||
         body.priceFcfa !== undefined ||
-        body.planLabel !== undefined
+        body.planLabel !== undefined ||
+        body.netflixAccountId !== undefined ||
+        body.profileSlot !== undefined ||
+        body.profilePin !== undefined
       ) {
         const [curSub] = await tx
           .select()
@@ -77,7 +93,7 @@ export async function PATCH(
         if (curSub) {
           const nextDuration =
             body.durationMonths !== undefined
-              ? Number(body.durationMonths)
+              ? Math.max(1, Math.min(24, Math.round(Number(body.durationMonths))))
               : curSub.durationMonths;
           const nextStart =
             body.startDate !== undefined
@@ -87,7 +103,9 @@ export async function PATCH(
             body.priceFcfa !== undefined
               ? Math.max(0, Math.round(Number(body.priceFcfa)))
               : curSub.priceFcfa;
-          const nextEnd = addMonthsSafe(nextStart, nextDuration);
+          const nextEnd = isValidIsoDate(body.endDate)
+            ? body.endDate.trim()
+            : addMonthsSafe(nextStart, nextDuration);
           const nextStatus =
             curSub.paidAmountFcfa >= nextPrice
               ? "paid"
@@ -95,9 +113,29 @@ export async function PATCH(
                 ? "partial"
                 : "unpaid";
 
+          const nextAccountId =
+            body.netflixAccountId === undefined
+              ? curSub.netflixAccountId
+              : body.netflixAccountId && Number(body.netflixAccountId) > 0
+                ? Number(body.netflixAccountId)
+                : null;
+          const nextSlot =
+            body.profileSlot === undefined
+              ? curSub.profileSlot
+              : body.profileSlot && Number(body.profileSlot) > 0
+                ? Number(body.profileSlot)
+                : null;
+          const nextPin =
+            body.profilePin !== undefined
+              ? String(body.profilePin).trim()
+              : curSub.profilePin;
+
           await tx
             .update(subscriptions)
             .set({
+              netflixAccountId: nextAccountId,
+              profileSlot: nextSlot,
+              profilePin: nextPin,
               durationMonths: nextDuration,
               startDate: nextStart,
               endDate: nextEnd,
@@ -140,6 +178,7 @@ export async function DELETE(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  await ensureDatabaseReady();
   const { errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;
 
@@ -147,7 +186,10 @@ export async function DELETE(
     const { id } = await context.params;
     const clientId = Number(id);
     if (!Number.isInteger(clientId) || clientId <= 0) {
-      return Response.json({ error: "Identifiant client invalide." }, { status: 400 });
+      return Response.json(
+        { error: "Identifiant client invalide." },
+        { status: 400 }
+      );
     }
 
     const deleted = await db.transaction(async (tx) => {

@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import {
   db,
+  netflixAccounts,
   clients,
   subscriptions,
   payments,
@@ -9,9 +10,11 @@ import {
   activityLogs,
 } from "@/db";
 import { sql } from "drizzle-orm";
+import { ensureDatabaseReady } from "@/db/seed";
 import { requireApiAuth } from "@/lib/auth";
 
 export async function POST() {
+  await ensureDatabaseReady();
   const { errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;
 
@@ -20,9 +23,13 @@ export async function POST() {
       await tx.delete(payments);
       await tx.delete(subscriptions);
       await tx.delete(clients);
+      await tx.delete(netflixAccounts);
       await tx.delete(expenses);
       await tx.delete(activityLogs);
 
+      await tx.execute(
+        sql`SELECT setval(pg_get_serial_sequence('netflix_accounts', 'id'), 1, false)`
+      );
       await tx.execute(
         sql`SELECT setval(pg_get_serial_sequence('clients', 'id'), 1, false)`
       );

@@ -1,11 +1,16 @@
 "use client";
 
 import React from "react";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, KeyRound, Receipt } from "lucide-react";
 import type { SubscriptionStatusInfo } from "@/lib/dates";
 import type { AppSettings } from "@/db/schema";
 import type { EnrichedSubscription } from "@/lib/analytics";
-import { buildWhatsAppUrl, fillWhatsAppTemplate } from "@/lib/format";
+import {
+  buildWhatsAppUrl,
+  fillWhatsAppTemplate,
+  buildWhatsAppAccessMessage,
+  buildWhatsAppReceiptMessage,
+} from "@/lib/format";
 
 export function StatusBadge({
   statusInfo,
@@ -122,6 +127,102 @@ export function WhatsAppActionButton({
       }`}
     >
       <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+      <span>{label}</span>
+    </a>
+  );
+}
+
+export function WhatsAppAccessButton({
+  subscription,
+  businessName,
+  label = "Envoyer accès",
+}: {
+  subscription: EnrichedSubscription;
+  businessName?: string;
+  label?: string;
+}) {
+  if (!subscription.netflixEmail) return null;
+
+  const msg = buildWhatsAppAccessMessage({
+    businessName,
+    clientName: subscription.clientName,
+    email: subscription.netflixEmail,
+    password: subscription.netflixPassword ?? "",
+    profileSlot: subscription.profileSlot,
+    profilePin: subscription.profilePin,
+    endDate: subscription.endDate,
+  });
+
+  const url = buildWhatsAppUrl(subscription.clientWhatsapp, msg);
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Envoyer les identifiants Netflix à ${subscription.clientName} sur WhatsApp`}
+      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-500/35 bg-sky-500/12 px-2.5 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-400/50 hover:bg-sky-500/20 hover:text-sky-200"
+    >
+      <KeyRound className="h-3.5 w-3.5 shrink-0" />
+      <span>{label}</span>
+    </a>
+  );
+}
+
+export function WhatsAppReceiptButton({
+  clientName,
+  clientWhatsapp,
+  amountPaidFcfa,
+  paymentMethod,
+  paymentDate,
+  planLabel,
+  durationMonths,
+  endDate,
+  remainingFcfa,
+  businessName,
+  label = "Reçu WhatsApp",
+  compact = false,
+}: {
+  clientName: string;
+  clientWhatsapp: string;
+  amountPaidFcfa: number;
+  paymentMethod?: string;
+  paymentDate?: string;
+  planLabel?: string;
+  durationMonths?: number;
+  endDate?: string;
+  remainingFcfa?: number;
+  businessName?: string;
+  label?: string;
+  compact?: boolean;
+}) {
+  if (!clientWhatsapp?.trim()) return null;
+
+  const msg = buildWhatsAppReceiptMessage({
+    businessName,
+    clientName,
+    amountPaidFcfa,
+    paymentMethod,
+    paymentDate,
+    planLabel,
+    durationMonths,
+    endDate,
+    remainingFcfa,
+  });
+
+  const url = buildWhatsAppUrl(clientWhatsapp, msg);
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Envoyer le reçu de paiement à ${clientName} sur WhatsApp`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/12 font-medium text-emerald-300 transition hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-emerald-200 ${
+        compact ? "px-2 py-1 text-[11px]" : "px-3 py-1.5 text-xs"
+      }`}
+    >
+      <Receipt className="h-3.5 w-3.5 shrink-0" />
       <span>{label}</span>
     </a>
   );

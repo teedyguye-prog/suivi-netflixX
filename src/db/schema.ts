@@ -21,7 +21,9 @@ export const users = pgTable("users", {
 
 export const appSettings = pgTable("app_settings", {
   id: serial("id").primaryKey(),
-  businessName: text("business_name").notNull().default("NETFLIX BUSINESS MANAGER"),
+  businessName: text("business_name")
+    .notNull()
+    .default("NETFLIX BUSINESS MANAGER"),
   ownerName: text("owner_name").notNull().default("Gérant Sénégal"),
   currency: text("currency").notNull().default("FCFA"),
   price1Month: integer("price_1_month").notNull().default(3000),
@@ -29,6 +31,8 @@ export const appSettings = pgTable("app_settings", {
   price3Months: integer("price_3_months").notNull().default(8000),
   price4Months: integer("price_4_months").notNull().default(10500),
   price5Months: integer("price_5_months").notNull().default(13000),
+  price6Months: integer("price_6_months").notNull().default(15000),
+  price12Months: integer("price_12_months").notNull().default(28000),
   whatsappTemplateExpiring: text("whatsapp_template_expiring")
     .notNull()
     .default(
@@ -48,6 +52,19 @@ export const appSettings = pgTable("app_settings", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const netflixAccounts = pgTable("netflix_accounts", {
+  id: serial("id").primaryKey(),
+  accountName: text("account_name").notNull(),
+  email: text("email").notNull(),
+  password: text("password").notNull().default(""),
+  maxProfiles: integer("max_profiles").notNull().default(5),
+  renewalDate: date("renewal_date", { mode: "string" }).notNull(),
+  monthlyCostFcfa: integer("monthly_cost_fcfa").notNull().default(0),
+  notes: text("notes").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const clients = pgTable("clients", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -62,7 +79,13 @@ export const subscriptions = pgTable("subscriptions", {
   clientId: integer("client_id")
     .notNull()
     .references(() => clients.id, { onDelete: "cascade" }),
-  durationMonths: integer("duration_months").notNull(), // 1, 2, 3, 4, or 5
+  netflixAccountId: integer("netflix_account_id").references(
+    () => netflixAccounts.id,
+    { onDelete: "set null" }
+  ),
+  profileSlot: integer("profile_slot"),
+  profilePin: text("profile_pin").notNull().default(""),
+  durationMonths: integer("duration_months").notNull(), // 1..12+
   startDate: date("start_date", { mode: "string" }).notNull(),
   endDate: date("end_date", { mode: "string" }).notNull(),
   priceFcfa: integer("price_fcfa").notNull(),
@@ -81,12 +104,15 @@ export const payments = pgTable("payments", {
   clientId: integer("client_id")
     .notNull()
     .references(() => clients.id, { onDelete: "cascade" }),
-  subscriptionId: integer("subscription_id").references(() => subscriptions.id, {
-    onDelete: "set null",
-  }),
+  subscriptionId: integer("subscription_id").references(
+    () => subscriptions.id,
+    {
+      onDelete: "set null",
+    }
+  ),
   amountFcfa: integer("amount_fcfa").notNull(),
   paymentDate: date("payment_date", { mode: "string" }).notNull(),
-  paymentMethod: text("payment_method").notNull().default("Wave"), // 'Wave' | 'Orange Money' | 'Free Money' | 'Espèces' | 'Autre'
+  paymentMethod: text("payment_method").notNull().default("Wave"),
   reference: text("reference").notNull().default(""),
   notes: text("notes").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -94,7 +120,7 @@ export const payments = pgTable("payments", {
 
 export const expenses = pgTable("expenses", {
   id: serial("id").primaryKey(),
-  category: text("category").notNull().default("netflix_account"), // 'netflix_account' | 'marketing' | 'telecom' | 'transfer_fees' | 'other'
+  category: text("category").notNull().default("netflix_account"),
   description: text("description").notNull(),
   amountFcfa: integer("amount_fcfa").notNull(),
   expenseDate: date("expense_date", { mode: "string" }).notNull(),
@@ -116,6 +142,7 @@ export const activityLogs = pgTable("activity_logs", {
 
 export type User = typeof users.$inferSelect;
 export type AppSettings = typeof appSettings.$inferSelect;
+export type NetflixAccount = typeof netflixAccounts.$inferSelect;
 export type Client = typeof clients.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type Payment = typeof payments.$inferSelect;

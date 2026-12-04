@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Users,
   Clock,
+  Tv,
   Wallet,
   Bell,
   FileSpreadsheet,
@@ -27,6 +28,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/clients", label: "Clients", icon: Users },
   { href: "/abonnements", label: "Abonnements", icon: Clock },
+  { href: "/comptes", label: "Comptes Netflix", icon: Tv },
   { href: "/finances", label: "Comptabilité", icon: Wallet },
   { href: "/alertes", label: "Alertes & Rappels", icon: Bell },
   { href: "/rapports", label: "Rapports & Exports", icon: FileSpreadsheet },
@@ -268,7 +270,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
 
             <button
-              onClick={openNewClientModal}
+              onClick={() => openNewClientModal()}
               className="crimson-glow flex items-center gap-1.5 rounded-xl bg-[#E50914] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#c80711] sm:px-4 sm:text-sm"
             >
               <Plus className="h-4 w-4" />

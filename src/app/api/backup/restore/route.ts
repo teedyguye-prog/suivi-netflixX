@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import {
   db,
   appSettings,
+  netflixAccounts,
   clients,
   subscriptions,
   payments,
@@ -11,9 +12,12 @@ import {
   activityLogs,
 } from "@/db";
 import { sql } from "drizzle-orm";
+import { ensureDatabaseReady } from "@/db/seed";
 import { requireApiAuth } from "@/lib/auth";
+import { getTodayDakar } from "@/lib/dates";
 
 export async function POST(req: NextRequest) {
+  await ensureDatabaseReady();
   const { errorResponse } = await requireApiAuth();
   if (errorResponse) return errorResponse;
 
@@ -34,10 +38,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const today = getTodayDakar();
+
     await db.transaction(async (tx) => {
       await tx.delete(payments);
       await tx.delete(subscriptions);
       await tx.delete(clients);
+      await tx.delete(netflixAccounts);
       await tx.delete(expenses);
 
       if (Array.isArray(data.appSettings) && data.appSettings.length > 0) {
@@ -52,6 +59,8 @@ export async function POST(req: NextRequest) {
           price3Months: Number(s.price3Months ?? 8000),
           price4Months: Number(s.price4Months ?? 10500),
           price5Months: Number(s.price5Months ?? 13000),
+          price6Months: Number(s.price6Months ?? 15000),
+          price12Months: Number(s.price12Months ?? 28000),
           whatsappTemplateExpiring:
             s.whatsappTemplateExpiring ??
             "Bonjour {nom}, votre abonnement Netflix arrive à expiration dans {jours} jour(s).",
@@ -63,6 +72,23 @@ export async function POST(req: NextRequest) {
             "Bonjour {nom}, le paiement de {reste} FCFA est en attente.",
           seeded: true,
         });
+      }
+
+      if (Array.isArray(data.netflixAccounts) && data.netflixAccounts.length > 0) {
+        await tx.insert(netflixAccounts).values(
+          data.netflixAccounts.map((a: Record<string, unknown>) => ({
+            id: Number(a.id),
+            accountName: String(a.accountName ?? "Compte Netflix"),
+            email: String(a.email ?? ""),
+            password: String(a.password ?? ""),
+            maxProfiles: Number(a.maxProfiles ?? 5),
+            renewalDate: String(a.renewalDate ?? today).slice(0, 10),
+            monthlyCostFcfa: Number(a.monthlyCostFcfa ?? 0),
+            notes: String(a.notes ?? ""),
+            createdAt: a.createdAt ? new Date(String(a.createdAt)) : new Date(),
+            updatedAt: a.updatedAt ? new Date(String(a.updatedAt)) : new Date(),
+          }))
+        );
       }
 
       if (data.clients.length > 0) {
@@ -83,6 +109,11 @@ export async function POST(req: NextRequest) {
           data.subscriptions.map((s: Record<string, unknown>) => ({
             id: Number(s.id),
             clientId: Number(s.clientId),
+            netflixAccountId: s.netflixAccountId
+              ? Number(s.netflixAccountId)
+              : null,
+            profileSlot: s.profileSlot ? Number(s.profileSlot) : null,
+            profilePin: String(s.profilePin ?? ""),
             durationMonths: Number(s.durationMonths ?? 1),
             startDate: String(s.startDate).slice(0, 10),
             endDate: String(s.endDate).slice(0, 10),
@@ -133,7 +164,9 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // Reset PostgreSQL serial sequences
+      await tx.execute(
+        sql`SELECT setval(pg_get_serial_sequence('netflix_accounts', 'id'), COALESCE((SELECT MAX(id) FROM netflix_accounts), 0) + 1, false)`
+      );
       await tx.execute(
         sql`SELECT setval(pg_get_serial_sequence('clients', 'id'), COALESCE((SELECT MAX(id) FROM clients), 0) + 1, false)`
       );

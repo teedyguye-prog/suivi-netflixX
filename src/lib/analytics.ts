@@ -1,5 +1,6 @@
 import {
   db,
+  netflixAccounts,
   clients,
   subscriptions,
   payments,
@@ -29,6 +30,12 @@ export interface EnrichedSubscription {
   clientId: number;
   clientName: string;
   clientWhatsapp: string;
+  netflixAccountId: number | null;
+  netflixAccountName: string | null;
+  netflixEmail: string | null;
+  netflixPassword: string | null;
+  profileSlot: number | null;
+  profilePin: string;
   durationMonths: number;
   startDate: string;
   endDate: string;
@@ -42,6 +49,26 @@ export interface EnrichedSubscription {
   isCurrent: boolean;
   statusInfo: SubscriptionStatusInfo;
   progressPercent: number;
+}
+
+export interface NetflixProfileSlotInfo {
+  slot: number;
+  occupant: EnrichedSubscription | null;
+}
+
+export interface EnrichedNetflixAccount {
+  id: number;
+  accountName: string;
+  email: string;
+  password: string;
+  maxProfiles: number;
+  renewalDate: string;
+  monthlyCostFcfa: number;
+  notes: string;
+  statusInfo: SubscriptionStatusInfo;
+  occupiedCount: number;
+  freeCount: number;
+  slots: NetflixProfileSlotInfo[];
 }
 
 export interface EnrichedClient {
@@ -82,6 +109,8 @@ export interface DashboardPayload {
     expiring7dCount: number;
     expiredCount: number;
     unpaidCount: number;
+    totalMasterAccounts: number;
+    totalFreeProfileSlots: number;
     collectedTodayFcfa: number;
     collectedWeekFcfa: number;
     collectedMonthFcfa: number;
@@ -103,9 +132,11 @@ export interface DashboardPayload {
     amountFcfa: number;
     percent: number;
   }>;
+  netflixAccounts: EnrichedNetflixAccount[];
   clients: EnrichedClient[];
   currentSubscriptions: EnrichedSubscription[];
   alerts: {
+    masterAccounts: EnrichedNetflixAccount[];
     expiring24h: EnrichedSubscription[];
     expiring3d: EnrichedSubscription[];
     expiring7d: EnrichedSubscription[];
@@ -124,6 +155,10 @@ export interface DashboardPayload {
     paymentMethod: string;
     reference: string;
     notes: string;
+    planLabel: string;
+    durationMonths: number;
+    endDate: string;
+    remainingToPayFcfa: number;
   }>;
   expenses: Array<{
     id: number;
@@ -152,6 +187,7 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
 
   const [
     settingsRows,
+    accountRows,
     clientRows,
     subscriptionRows,
     paymentRows,
@@ -159,11 +195,22 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     logRows,
   ] = await Promise.all([
     db.select().from(appSettings).limit(1),
+    db.select().from(netflixAccounts).orderBy(netflixAccounts.id),
     db.select().from(clients).orderBy(desc(clients.createdAt)),
     db.select().from(subscriptions).orderBy(desc(subscriptions.endDate)),
-    db.select().from(payments).orderBy(desc(payments.paymentDate), desc(payments.id)),
-    db.select().from(expenses).orderBy(desc(expenses.expenseDate), desc(expenses.id)),
-    db.select().from(activityLogs).orderBy(desc(activityLogs.createdAt)).limit(50),
+    db
+      .select()
+      .from(payments)
+      .orderBy(desc(payments.paymentDate), desc(payments.id)),
+    db
+      .select()
+      .from(expenses)
+      .orderBy(desc(expenses.expenseDate), desc(expenses.id)),
+    db
+      .select()
+      .from(activityLogs)
+      .orderBy(desc(activityLogs.createdAt))
+      .limit(50),
   ]);
 
   const settings: AppSettings = settingsRows[0] ?? {
@@ -176,6 +223,8 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     price3Months: 8000,
     price4Months: 10500,
     price5Months: 13000,
+    price6Months: 15000,
+    price12Months: 28000,
     whatsappTemplateExpiring:
       "Bonjour {nom}, votre abonnement Netflix arrive à expiration dans {jours} jour(s) (le {date_fin}). Souhaitez-vous renouveler dès maintenant ?",
     whatsappTemplateExpired:
@@ -187,10 +236,14 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
   };
 
   const clientMap = new Map(clientRows.map((c) => [c.id, c]));
+  const accountMap = new Map(accountRows.map((a) => [a.id, a]));
 
   // Enrich subscriptions
   const enrichedSubs: EnrichedSubscription[] = subscriptionRows.map((sub) => {
     const c = clientMap.get(sub.clientId);
+    const acc = sub.netflixAccountId
+      ? accountMap.get(sub.netflixAccountId)
+      : undefined;
     const statusInfo = getSubscriptionStatus(sub.endDate, today);
     const remainingToPayFcfa = Math.max(0, sub.priceFcfa - sub.paidAmountFcfa);
     return {
@@ -198,6 +251,12 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
       clientId: sub.clientId,
       clientName: c?.name ?? "Client supprimé",
       clientWhatsapp: c?.whatsapp ?? "",
+      netflixAccountId: sub.netflixAccountId ?? null,
+      netflixAccountName: acc?.accountName ?? null,
+      netflixEmail: acc?.email ?? null,
+      netflixPassword: acc?.password ?? null,
+      profileSlot: sub.profileSlot ?? null,
+      profilePin: sub.profilePin ?? "",
       durationMonths: sub.durationMonths,
       startDate: sub.startDate,
       endDate: sub.endDate,
@@ -218,6 +277,8 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
       progressPercent: getProgressPercent(sub.startDate, sub.endDate, today),
     };
   });
+
+  const subById = new Map(enrichedSubs.map((s) => [s.id, s]));
 
   // Group subscriptions & payments by client
   const subsByClient = new Map<number, EnrichedSubscription[]>();
@@ -255,7 +316,6 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     };
   });
 
-  // Current subscriptions (1 per client) sorted by urgency
   const currentSubscriptions = enrichedClients
     .map((c) => c.currentSubscription)
     .filter((s): s is EnrichedSubscription => s !== null)
@@ -265,6 +325,53 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
       }
       return a.statusInfo.daysRemaining - b.statusInfo.daysRemaining;
     });
+
+  // Enrich Netflix master accounts & compute 5-profile slots
+  const enrichedAccounts: EnrichedNetflixAccount[] = accountRows.map((acc) => {
+    const maxP = Math.max(1, Math.min(10, acc.maxProfiles || 5));
+    const assignedSubs = currentSubscriptions.filter(
+      (s) => s.netflixAccountId === acc.id
+    );
+
+    const slots: NetflixProfileSlotInfo[] = [];
+    let occupiedCount = 0;
+
+    for (let slotNum = 1; slotNum <= maxP; slotNum++) {
+      // Prefer non-expired occupant if multiple exist on same slot
+      const candidates = assignedSubs.filter((s) => s.profileSlot === slotNum);
+      const activeOcc =
+        candidates.find((s) => s.statusInfo.category !== "expired") ??
+        candidates[0] ??
+        null;
+      if (activeOcc) occupiedCount++;
+      slots.push({ slot: slotNum, occupant: activeOcc });
+    }
+
+    return {
+      id: acc.id,
+      accountName: acc.accountName,
+      email: acc.email,
+      password: acc.password,
+      maxProfiles: maxP,
+      renewalDate: acc.renewalDate,
+      monthlyCostFcfa: acc.monthlyCostFcfa,
+      notes: acc.notes,
+      statusInfo: getSubscriptionStatus(acc.renewalDate, today),
+      occupiedCount,
+      freeCount: Math.max(0, maxP - occupiedCount),
+      slots,
+    };
+  });
+
+  const totalFreeProfileSlots = enrichedAccounts.reduce(
+    (sum, a) => sum + a.freeCount,
+    0
+  );
+
+  // Master accounts expiring in <= 7 days or already expired
+  const masterAccountsAlerts = enrichedAccounts
+    .filter((a) => a.statusInfo.category !== "active")
+    .sort((a, b) => a.statusInfo.daysRemaining - b.statusInfo.daysRemaining);
 
   // Alert buckets
   const expiring24h = currentSubscriptions.filter(
@@ -288,13 +395,17 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     expiring24h.length + expiring3d.length + expiring7d.length;
   const runningSubscriptionsCount = activeGreenCount + expiringSoonCount;
 
-  // Unique subscriptions needing attention for badge counter
   const alertSubIds = new Set<number>();
-  for (const s of [...expiring24h, ...expiring3d, ...expiring7d, ...expired, ...unpaid]) {
+  for (const s of [
+    ...expiring24h,
+    ...expiring3d,
+    ...expiring7d,
+    ...expired,
+    ...unpaid,
+  ]) {
     alertSubIds.add(s.id);
   }
 
-  // Exact financial totals (ONLY collected payments and real expenses!)
   let totalRevenueFcfa = 0;
   let collectedTodayFcfa = 0;
   let collectedWeekFcfa = 0;
@@ -351,7 +462,6 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     0
   );
 
-  // Monthly chart series (6 months)
   const monthKeys = getLastNMonthKeys(6, today);
   const monthlySeries: FinancialSeriesPoint[] = monthKeys.map((mk) => {
     const rev = paymentRows
@@ -369,7 +479,6 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     };
   });
 
-  // Daily chart series (14 days)
   const dailySeries: FinancialSeriesPoint[] = [];
   for (let i = 13; i >= 0; i--) {
     const d = addDays(today, -i);
@@ -400,8 +509,17 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     }))
     .sort((a, b) => b.amountFcfa - a.amountFcfa);
 
+  const curSubByClientId = new Map(
+    enrichedClients
+      .filter((c) => c.currentSubscription)
+      .map((c) => [c.id, c.currentSubscription!])
+  );
+
   const enrichedPayments = paymentRows.map((p) => {
     const c = clientMap.get(p.clientId);
+    const linkedSub =
+      (p.subscriptionId ? subById.get(p.subscriptionId) : undefined) ??
+      curSubByClientId.get(p.clientId);
     return {
       id: p.id,
       clientId: p.clientId,
@@ -413,6 +531,10 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
       paymentMethod: p.paymentMethod,
       reference: p.reference,
       notes: p.notes,
+      planLabel: linkedSub?.planLabel ?? "Netflix Premium 4K",
+      durationMonths: linkedSub?.durationMonths ?? 1,
+      endDate: linkedSub?.endDate ?? "",
+      remainingToPayFcfa: linkedSub?.remainingToPayFcfa ?? 0,
     };
   });
 
@@ -444,6 +566,8 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
       expiring7dCount: expiring7d.length,
       expiredCount: expired.length,
       unpaidCount: unpaid.length,
+      totalMasterAccounts: enrichedAccounts.length,
+      totalFreeProfileSlots,
       collectedTodayFcfa,
       collectedWeekFcfa,
       collectedMonthFcfa,
@@ -460,15 +584,17 @@ export async function getFullBusinessSnapshot(): Promise<DashboardPayload> {
     monthlySeries,
     dailySeries,
     expenseByCategory,
+    netflixAccounts: enrichedAccounts,
     clients: enrichedClients,
     currentSubscriptions,
     alerts: {
+      masterAccounts: masterAccountsAlerts,
       expiring24h,
       expiring3d,
       expiring7d,
       expired,
       unpaid,
-      totalCount: alertSubIds.size,
+      totalCount: alertSubIds.size + masterAccountsAlerts.length,
     },
     payments: enrichedPayments,
     expenses: enrichedExpenses,
