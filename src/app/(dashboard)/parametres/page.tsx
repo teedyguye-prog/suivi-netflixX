@@ -17,6 +17,7 @@ import { useBusiness } from "@/components/BusinessContext";
 import type { AppSettings } from "@/db/schema";
 import { authFetch } from "@/lib/client-auth";
 import { formatFCFA } from "@/lib/format";
+import { FcfaInput } from "@/components/FcfaInput";
 
 function SettingsForm({
   settings,
@@ -126,12 +127,9 @@ function SettingsForm({
             <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
               {item.label}
             </label>
-            <input
-              type="number"
-              min={0}
-              step={100}
+            <FcfaInput
               value={item.val}
-              onChange={(e) => item.set(Math.max(0, Number(e.target.value)))}
+              onChange={(val) => item.set(val)}
               className="w-full rounded-xl border border-white/10 bg-[#0a0c10] px-3 py-2 font-mono text-sm text-white outline-none focus:border-[#E50914]"
             />
           </div>

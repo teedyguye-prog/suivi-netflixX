@@ -24,6 +24,7 @@ import {
   getExpenseCategoryMeta,
 } from "@/lib/format";
 import { authFetch } from "@/lib/client-auth";
+import { FcfaInput } from "@/components/FcfaInput";
 
 type FinanceTab = "profits" | "recettes" | "depenses";
 
@@ -694,15 +695,9 @@ export default function FinancesPage() {
                   <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                     Montant (FCFA) *
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    step={50}
-                    required
+                  <FcfaInput
                     value={expAmount}
-                    onChange={(e) =>
-                      setExpAmount(Math.max(0, Number(e.target.value)))
-                    }
+                    onChange={(val) => setExpAmount(val)}
                     className="w-full rounded-xl border border-white/10 bg-[#0a0c10] px-3 py-2.5 font-mono text-sm text-white outline-none focus:border-[#E50914]"
                   />
                 </div>

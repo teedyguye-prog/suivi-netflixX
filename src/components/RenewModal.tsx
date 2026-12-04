@@ -8,6 +8,7 @@ import { DURATION_OPTIONS, PAYMENT_METHODS, formatFCFA } from "@/lib/format";
 import type { EnrichedSubscription } from "@/lib/analytics";
 import type { AppSettings } from "@/db/schema";
 import { authFetch } from "@/lib/client-auth";
+import { FcfaInput } from "./FcfaInput";
 
 function RenewForm({
   sub,
@@ -164,13 +165,9 @@ function RenewForm({
               <label className="mb-1.5 block text-xs font-semibold text-zinc-300">
                 Tarif (FCFA)
               </label>
-              <input
-                type="number"
-                min={0}
-                step={100}
+              <FcfaInput
                 value={priceFcfa}
-                onChange={(e) => {
-                  const v = Math.max(0, Number(e.target.value));
+                onChange={(v) => {
                   setPriceFcfa(v);
                   setAmountPaidNow(v);
                 }}
@@ -208,13 +205,9 @@ function RenewForm({
                   <label className="mb-1 block text-[11px] text-zinc-400">
                     Montant payé (FCFA)
                   </label>
-                  <input
-                    type="number"
-                    min={0}
+                  <FcfaInput
                     value={amountPaidNow}
-                    onChange={(e) =>
-                      setAmountPaidNow(Math.max(0, Number(e.target.value)))
-                    }
+                    onChange={(val) => setAmountPaidNow(val)}
                     className="w-full rounded-lg border border-white/10 bg-[#12151e] px-3 py-1.5 font-mono text-sm text-white outline-none"
                   />
                 </div>
